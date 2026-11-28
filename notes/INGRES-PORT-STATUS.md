@@ -20,11 +20,11 @@ init but cannot mount the root volume.
 - The public `ruik3z/kernel-ingres` source contains
   `devicetrees/qcom/ingres-sm8450.dtsi`; its ingress touch node uses ST FTS on
   QUPv3 SE4 SPI with IRQ GPIO 21.
-- `dts/ingres.dts` now describes the live root identity and the largest
-  contiguous FDT RAM bank, 0x840000000 + 0x140000000, with the reserved tail
-  beginning at 0x96ef63000 and the live splash region at 0xb8000000.
-- DTC 1.6.1 compiled `dts/ingres.dts` successfully against the pinned
-  `UniXNU-sm8450-common` feed commit `156e46092b0afa00f5d3d8e4ebdb0b6a5a09a796`.
+- `dts/ingres.dts` describes the live root identity and the largest contiguous
+  FDT RAM bank, 0x840000000 + 0x140000000, with the reserved tail beginning at
+  0x96ef63000 and the live splash region at 0xb8000000.
+- DTC compiled `dts/ingres.dts` against the pinned `UniXNU-sm8450-common` feed
+  commit `156e46092b0afa00f5d3d8e4ebdb0b6a5a09a796`.
 
 Sources:
 
@@ -50,18 +50,55 @@ The phone was returned to Android with `fastboot reboot` and reappeared in
 `adb`. Unprivileged reads of `/proc/iomem` and `/proc/device-tree/model` were
 denied; no root command was attempted.
 
-The `ingres.dts` source compiles but is not yet selected by `board.toml`.
 `owned_memory_size` is intentionally still unset: `/proc/iomem` and `/memory`
 describe physical RAM, while DarwinBoot needs a contiguous EFI
 `ConventionalMemory` window. The public `uefi-panther` map is a reference and
 has not been verified against the live UEFI handoff.
 
+No boot, userdata, recovery or UEFI partition has been written by this work.
+
+## Update 2026-11-28: upstream integration and host verification
+
+- The branch was integrated with the current cupid upstream (`a4d7c12`): the
+  pinned UniXNU revision `82b847c4ac3f68a57024b3082ffa3a03442defd9`, recursive
+  submodules, the owner-root/Data-seed code and the cupid firmware overlay are
+  inherited. Ingress keeps its own board, profile, DTS and Stage 0 defconfig.
+- The ingress cutover had dropped the `device:` XNU patch series from
+  `board.toml`. It is restored: without `patches/xnu/series` the kernel would
+  not receive `timers-avoid-trapped-physical-timer.patch`, the fix for the
+  Gunyah-masked `CNTP_CTL_EL0` write that killed the earlier cupid boot.
+- The board resolves on a Windows host without Xcode:
+  `unixnu defconfig`/`fetch`/`status` report 4 components, the sm8450 feed at
+  `156e4609`, and 82 ordered patches including the 12 device patches.
+  `unixnu fetch` also added the missing `[source."sm8450"]` pin to
+  `unixnu.lock`.
+- `dts/ingres.dts` compiles with DTC 1.6.1 against the pinned feed to a
+  2943-byte DTB carrying the live identity, one 5 GiB memory bank, the reserved
+  tail, the splash region and the 4 E / 3 P / 1 X2 clusters.
+- All 82 patches apply cleanly with `git apply` to the pinned xnu
+  `ac9718fb1af618d5ce8678d0dc6e8a58f252216f`. `notes/host-resolve-2026-11-28.md`
+  records the commands and outputs.
+- `scripts/porting-record.py check --device ../ios` passes, with and without
+  the `origin/main` base.
+- `.github/workflows/macos.yml` is kernel-only for ingress: pinned UniXNU,
+  device patches applied before the build, an explicit `dtc` compile of the
+  ingress DTS, then the Stage 0 kernel. It stages no package, firmware, payload
+  or boot-image step, because ingress has no firmware overlay and no measured
+  EFI window.
+- The fork's `main` was fast-forwarded to `a4d7c12` so the porting-record CI
+  compares against the shared upstream base instead of a stale branch point.
+
+`unixnu tree` itself cannot assemble its symlinked tree on the unprivileged
+Windows host (`WinError 1314`); the DTS compile above reproduces the part of
+that step this repository needs to validate. That command only assembles the
+tree - the device tree is compiled by the payload step - so the macOS workflow
+now compiles `dts/ingres.dts` explicitly.
+
 ## Next gates
 
-1. Connect the ingress DTS to a separate `ingres` board config and keep storage
-  disabled for the first kernel-entry probe.
-2. Obtain the EFI `ConventionalMemory` map from the ingress UEFI bring-up before
-  selecting `owned_memory_size`.
-3. Build and validate an `ingres` UEFI/XNU image before any device boot test.
-
-No boot, userdata, recovery or UEFI partition has been written by this work.
+1. Run `.github/workflows/macos.yml` for the first ingress Stage 0 kernel build
+   and record the prelink stub/missing counts.
+2. Import an ingress UEFI overlay, build the firmware and capture its EFI
+   `ConventionalMemory` map before selecting `owned_memory_size`.
+3. On the device, pass the arm64e gates (PAuth key writes at EL1, PAC not
+   trapped, native 4 KiB stage 1) and then boot a reviewed temporary image.
