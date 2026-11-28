@@ -105,6 +105,38 @@ This is the first host check that pairs the restored `device:patches/xnu/series`
 with the pinned xnu. Without that series the kernel would not receive the
 Gunyah physical-timer fix at all.
 
+## 3b. Device UniXNU patches against the pinned checkout
+
+The macOS workflow applies `patches/unixnu/*.patch` to the UniXNU checkout
+before resolving. Reproduced the same way, from the committed blobs:
+
+```
+$ git clone --shared --no-checkout <UniXNU> unixnu-patchcheck
+$ git checkout --detach 82b847c4ac3f68a57024b3082ffa3a03442defd9
+$ for each of patches/unixnu/*.patch: git apply <patch>
+ok   0001-patch-xnu-entry-probe-skip-nm-headers.patch
+ok   0002-ramdisk-find-fat-in-initrd.patch
+ok   0003-panic-screen-trim.patch
+ok   0004-owner-cache-diagnostic.patch
+ok   0005-owner-boot-manifest-seeded.patch
+ok   0006-boot-progress-panic-context.patch
+ok   0007-data-seed-direct-size.patch
+ok   0008-keystore-probe.patch
+failed: 0 of 8
+```
+
+The first run found `0002-ramdisk-find-fat-in-initrd.patch` corrupt: the
+ingres cutover had hand-edited it into a context line that does not exist in
+the source (the hunk counts no longer summed) and left the label as
+`CUPIDESP`. It is now rebuilt from the base blob with the `INGRESESP` label and
+the matching `'I'` first-byte check; the applied
+`UniXNURamDiskDxe.c` carries `Label[] = { 'I', 'N', 'G', 'R', 'E', 'S', 'E', 'S', 'P' }`.
+Without this fix the first macOS run would have failed in the patch step.
+
+On Windows the check has to use the committed LF blobs: Git for Windows has
+`core.autocrlf=true`, so the working-tree copies of the patches carry CRLF and
+`git apply` rejects them for the wrong reason.
+
 ## 4. Host limitation
 
 `python unixnu tree -D ../ios` assembles the build tree with symbolic links and

@@ -464,6 +464,7 @@ procedure = [
 ]
 findings = [
     "The workflow previously repaired two stale UniXNU submodule gitlinks and floated UniXNU main; the pinned revision and recursive submodules replace that workaround.",
+    "patches/unixnu/0002-ramdisk-find-fat-in-initrd.patch was corrupt after the ingress cutover: a hand edit turned an added hunk line into a context line (hunk counts no longer summed) and left the payload label as CUPIDESP. It is rebuilt against the base blob with the INGRESESP label and the 'I' first-byte check, and all 8 device UniXNU patches now apply to the pinned revision.",
     "The macOS workflow has not run for ingress yet.",
 ]
 completion = [
@@ -487,6 +488,13 @@ reference = "notes/host-resolve-2026-11-28.md"
 command = "git clone --shared --no-checkout <feeds>/xnu-3199e8bc xnu-patchcheck && git -C xnu-patchcheck checkout --detach ac9718fb1af618d5ce8678d0dc6e8a58f252216f && git -C xnu-patchcheck apply <each of the 82 selected patches>"
 revision = "8789241e196f57085b93507f1ff0709b562df1fa"
 result = "All 82 selected patches, including the 12 device patches, apply cleanly to the pinned xnu source."
+
+[[area.evidence]]
+kind = "host"
+reference = "notes/host-resolve-2026-11-28.md"
+command = "git clone --shared --no-checkout <UniXNU> unixnu-patchcheck && git -C unixnu-patchcheck checkout --detach 82b847c4ac3f68a57024b3082ffa3a03442defd9 && git -C unixnu-patchcheck apply <each committed patches/unixnu/*.patch blob>"
+revision = "8789241e196f57085b93507f1ff0709b562df1fa"
+result = "All 8 device UniXNU patches apply cleanly to the pinned UniXNU revision, and the repaired 0002 searches for INGRESESP."
 
 [[area]]
 id = "diagnostics"

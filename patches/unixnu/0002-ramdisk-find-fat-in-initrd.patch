@@ -19,7 +19,7 @@ index cd2a9e0..47cf765 100644
 +  )
 +{
 +  UINT64  Offset;
-   STATIC CONST CHAR8  Label[] = { 'I', 'N', 'G', 'R', 'E', 'S', 'E', 'S', 'P' };
++
 +  for (Offset = 0;
 +       ((Offset + RAM_BLOCK_SIZE) <= Size) && (Offset < FAT_SCAN_LIMIT);
 +       Offset += RAM_BLOCK_SIZE)
@@ -51,7 +51,7 @@ index cd2a9e0..47cf765 100644
 +  IN UINT64        Size
 +  )
 +{
-+  STATIC CONST CHAR8  Label[] = { 'C', 'U', 'P', 'I', 'D', 'E', 'S', 'P' };
++  STATIC CONST CHAR8  Label[] = { 'I', 'N', 'G', 'R', 'E', 'S', 'E', 'S', 'P' };
 +  UINT64              Limit = (Size < FAT_LABEL_SCAN_LIMIT) ? Size : FAT_LABEL_SCAN_LIMIT;
 +  UINT64              Index;
 +
