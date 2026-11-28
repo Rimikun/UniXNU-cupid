@@ -1,9 +1,8 @@
-# Device agent guide — cupid
+# Device agent guide — ingres
 
-This repository owns one board: Xiaomi 12 (`cupid`, SM8450). Shared platform
-description lives in `UniXNU-sm8450-common`; drivers live in component
-repositories; OS profiles live in this repository until upstream ships an
-iPhone iOS 27 one.
+This repository targets one board: POCO F4 GT (`ingres`, SM8450). Shared
+platform description lives in `UniXNU-sm8450-common`; drivers live in component
+repositories; OS profiles live here until upstream ships an iPhone iOS 27 one.
 
 ## Non-negotiables
 
@@ -37,18 +36,21 @@ iPhone iOS 27 one.
 ## Workflow
 
 1. Install the profile: `scripts/install-os-profile.sh ../UniXNU`.
-2. Resolve: `./unixnu defconfig cupid_ios27_defconfig -D ../UniXNU-cupid`,
-   `./unixnu fetch -D ../UniXNU-cupid`, `./unixnu status --json -D ../UniXNU-cupid`.
-3. Kernel: `./unixnu build kernel -D ../UniXNU-cupid` (macOS runner or a Mac
+2. Resolve: `./unixnu defconfig ingres_ios27_defconfig -D ../UniXNU-ingres`,
+   `./unixnu fetch -D ../UniXNU-ingres`, `./unixnu status --json -D ../UniXNU-ingres`.
+3. Kernel: `./unixnu build kernel -D ../UniXNU-ingres` (macOS runner or a Mac
    with Xcode), or rely on `.github/workflows/macos.yml`.
 4. Update the owning `[[area]]` in `porting.toml` (findings or evidence) with
-   every code change, then run
-   `python3 scripts/porting-record.py check --device ../UniXNU-cupid`.
+  every code change, then run
+  `python3 scripts/porting-record.py check --device ../UniXNU-ingres`.
 5. Record device results separately, with the command, full revision and an
-   accessible log. `planned` is honest; do not inflate status.
+  accessible log. `planned` is honest; do not inflate status. Do not select an
+  `owned_memory_size` from Android System RAM alone; DarwinBoot needs a
+  contiguous EFI ConventionalMemory window.
 
 ## Device gates
 
-Before any kernel work is trusted, the phone must pass the arm64e requirements:
+Before any kernel work is trusted, ingress must pass the arm64e requirements:
 PAuth keys writable at EL1, PAC instructions not trapped at EL0/EL1, native
-4 KiB stage 1. Record each result in the `cpu` and `memory` areas.
+4 KiB stage 1. Record each result in the `cpu` and `memory` areas. The phone's
+bootloader is unlocked, but no ingress image has been booted.
