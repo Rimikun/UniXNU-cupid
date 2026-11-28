@@ -4,11 +4,22 @@ schema_version = 2
 name = "ingres"
 soc = "SM8450"
 description = "POCO F4 GT (ingres)"
+# The device package is linked as kits/<kit>. Ingress has no component archive
+# that hardcodes a kit folder name (no sheng storage runtime in Stage 0), so the
+# kit stays the board name.
 kit = "ingres"
 soc_source = "sm8450"
+# iPhone-flavoured iOS 27 profile. The profile is shipped in this repository
+# under profiles/os/ and installed into the UniXNU checkout by
+# scripts/install-os-profile.sh; UniXNU main does not carry it yet.
 os_profile = "ios-27.0.1-24A446"
 
+# No [userdata] section: the ingress userdata geometry has not been measured.
+# Do not copy the cupid (PixelOS) LBA range here; re-read the ingress GPT first.
+
 [components]
+# Stage 0. ArmDTPlatform, ArmCpu and XnuPrelink also come from the arm64e arch
+# profile; they are repeated here because arrays replace inherited arrays.
 include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot"]
 
 [kernel]
@@ -22,10 +33,15 @@ archives = [
   "build-fileset-release-reference.py --tree . --lto",
 ]
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8450.config", "os:configs/ios.config"]
+# The device: series are this repository's arm64e/XNU fixes (timers, prelink,
+# UFS probe). They are required: without patches/xnu/series the first boot
+# traps on the Gunyah-masked physical timer write.
 patch_series = [
   "arch:patches/xnu/series",
   "soc:patches/xnu-12377/series",
   "os:patches/xnu/series",
+  "device:patches/xnu/series",
+  "device:patches/xnu-12377/series",
 ]
 
 [device_tree]
@@ -33,6 +49,9 @@ source = "device:dts/ingres.dts"
 include_dirs = ["soc:dts"]
 
 [firmware]
+# Stage 0 builds no image. The ingress UEFI package is Project Silicium's
+# uefi-panther ingresPkg; it is not yet carried as an overlay of the sheng
+# firmware base that CI checks out, so these paths describe the target only.
 config = "ingres"
 dsc = "Platforms/Xiaomi/ingresPkg/ingres.dsc"
 fd = "Build/ingresPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
@@ -49,17 +68,25 @@ BUILDID_STRING = "ingres-ios27"
 
 [bootimg]
 dtb = "build/ingres/ingres.dtb"
+# No dtb_node: the live ingress FDT already reports cont_splash_region at
+# 0xb8000000 + 0x02b00000 (notes/INGRES-PORT-STATUS.md), so injecting the node
+# into ABL's FDT would duplicate it.
 
 [payload]
 volume = "INGRESESP"
 size_mib = 176
 loader = "firmware"
 title = "iOS 27"
+# The selected high bank is 0x840000000 + 0x140000000 (5 GiB). This is the
+# physical ADT range, not a measured DarwinBoot window: owned_memory_size stays
+# unset until the ingress UEFI memory map is captured.
 dram_size = "0x140000000"
+# Keep the panic screen so an early failure is visible on the splash buffer.
 panic_screen = true
 kernel_args = ["-v", "serial=3", "debug=0x14e", "kt_fixed_zones=120", "-no_slto_panic", "use_contiguous_hint=0"]
 
 [payload.adt]
+# SM8450 msm-id 457 (0x1C9), from the vendor DTS qcom,msm-id.
 chip_id = "457"
 # Omit owned_memory_size during the initial board bring-up. The 256 MiB
 # DarwinBoot default is only a probe; EFI ConventionalMemory is not measured.

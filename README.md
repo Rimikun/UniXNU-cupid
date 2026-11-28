@@ -18,6 +18,11 @@ This is a phone port, so it uses an **iPhone-flavoured** OS profile. It does
 **not** boot the iPadOS 27 profile that ships in UniXNU main: different IPSW,
 original kexts and product identity.
 
+The repository is a local branch of the Xiaomi 12 (`cupid`) port and tracks its
+upstream work: the SM8450 XNU fixes, the owner-root/SystemOS chain and the
+sheng firmware overlay all start there. Everything that is device-specific —
+identity, memory bank, touch and panel — is ingress.
+
 ## Bring-up Status
 
 The first host-side ingress DTS is based on the live FDT and the pinned SM8450
@@ -50,9 +55,11 @@ Sources: `dts/ingres.dts`, live Android FDT, and
 | `configs/ingres_ios27_defconfig` | Stage-0 iOS 27 kernel configuration |
 | `dts/ingres.dts` | Selected SM8450 RAM bank, splash tail and CPU clusters |
 | `feeds.toml` | Pinned [`UniXNU-sm8450-common`](https://github.com/obaosp/UniXNU-sm8450-common) source |
+| `drivers/`, `package/`, `patches/` | Inherited SM8450 XNU fixes; no ingress device driver exists yet |
+| `firmware/` | Upstream cupid firmware overlay; **no ingress overlay yet** |
+| `notes/` | Device evidence, port status and the cupid reference record |
 | `porting.toml` | Per-area inputs, findings, limits and next action |
 | `scripts/install-os-profile.sh` | Copies the iOS 27 profile into a UniXNU checkout |
-| `scripts/package.sh` | Standard UniXNU packaging script (do not edit) |
 
 ## Why a shipped profile
 
@@ -63,19 +70,25 @@ XnuPrelink's retargeted 24A446 fixture: iPhone17,2 IPSW pins, the AMFI
 early-init wrapper `0xfffffff00921000c`, the iPhone prelink roots (no
 `IOHIDEventDriver` bundle), and the OS/SystemOS volume UUIDs and image digests
 from the macOS AEA pass. `patches/xnuprelink/fileset-cupid-24A446-symbols.json`
-binds the reviewed functions and the 13 vnode descriptors.
+binds the reviewed functions and the 13 vnode descriptors (the fixture is keyed
+by the 24A446 kernelcache, so it is device-neutral).
 `scripts/install-os-profile.sh` installs the profile before `defconfig`.
 
 ## Build (host)
 
+CI pins UniXNU at the sheng reference revision. On a host with the UniXNU
+checkout:
+
 ```sh
 git clone https://github.com/UniXNU/UniXNU ../UniXNU
+git -C ../UniXNU checkout 82b847c4ac3f68a57024b3082ffa3a03442defd9
 scripts/install-os-profile.sh ../UniXNU
 cd ../UniXNU
-./unixnu defconfig ingres_ios27_defconfig -D ../UniXNU-ingres
-./unixnu fetch -D ../UniXNU-ingres
-./unixnu status --json -D ../UniXNU-ingres
-./unixnu build kernel -D ../UniXNU-ingres      # Xcode + iphoneos SDK
+./unixnu defconfig ingres_ios27_defconfig -D ../ios
+./unixnu fetch -D ../ios
+./unixnu status --json -D ../ios
+./unixnu tree -D ../ios                          # compiles the ingress DTS
+./unixnu build kernel -D ../ios                  # Xcode + iphoneos SDK
 ```
 
 Full images need an ingress UEFI build and a measured EFI ConventionalMemory
@@ -87,8 +100,9 @@ scripts/package.sh --os ios-27.0.1-24A446 --uefi ../uefi-ingres
 
 ## CI
 
-`.github/workflows/macos.yml` now resolves ingress, compiles the DTS and builds
-the Stage 0 kernel on macOS. It has not yet run. Package and userdata workflows
+`.github/workflows/macos.yml` resolves ingress, compiles the DTS and builds the
+Stage 0 kernel on a `macos-26` runner. It uploads the prelink report and the
+text logs. It has not yet run for ingress. Package and userdata workflows
 remain disabled until ingress UEFI and storage are validated.
 
 ## Status

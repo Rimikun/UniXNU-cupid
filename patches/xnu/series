@@ -4,6 +4,8 @@
 no-assert-strings.patch
 image4-flags-shim.patch
 fileset-register-report.patch
+stack-shift.patch
+panic-vinfo.patch
 timers-avoid-trapped-physical-timer.patch
 ufs-probe.patch
 ufs-smmu.patch
@@ -11,3 +13,4 @@ ufs-read.patch
 
 diag-sysctl-oid.patch
 diag-gate-caller.patch
+

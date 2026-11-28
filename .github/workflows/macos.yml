@@ -55,23 +55,19 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: UniXNU/UniXNU
-          ref: main
+          # The sheng reference pin this board inherits from the cupid port: the
+          # raw-FAT payload and the driver/patch shapes the inherited fixes
+          # target. Do not float this to main: the pinned submodules are what
+          # drivers/ArmCpu, drivers/AppleKeyStoreState and the device patches
+          # were built against.
+          ref: 82b847c4ac3f68a57024b3082ffa3a03442defd9
+          submodules: recursive
           path: UniXNU
           persist-credentials: false
 
-      - name: Repair stale submodule gitlinks
-        working-directory: UniXNU
-        run: |
-          # UniXNU main pins drivers/ArmCpu at 2e11cda72740b985dedde3e32ba72b0fd64eb475.
-          # The upstream repository no longer contains that commit (it was rebased),
-          # so `git submodule update --init --recursive` fails in unixnu fetch/build.
-          # Pin the index to the existing ArmCpu main commit for this build.
-          git update-index --cacheinfo 160000,93a5030c5d983d0ef90f0fca93879d6e36ad1ba8,drivers/ArmCpu
-          # UniXNU main also pins drivers/AppleKeyStoreState at
-          # 6ff4f11d8fdf853351f8d98e1bbe1373fb8da2e6, which is no longer reachable
-          # from the repository (remote main 58e5461e...). Pin the current main.
-          git update-index --cacheinfo 160000,58e5461ed3b751e4c91426b72d8686419abe9550,drivers/AppleKeyStoreState
-          git ls-tree HEAD drivers/ArmCpu drivers/AppleKeyStoreState
+      - name: Record the UniXNU revision
+        id: unixnu-rev
+        run: echo "rev=$(git -C UniXNU rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Apply device-side UniXNU fixes
         working-directory: UniXNU
@@ -127,6 +123,17 @@ jobs:
           print("status resolves the iOS 27 arm64e profile, the sm8450 source and the ingres Stage 0 defconfig")
           PY
 
+      - name: Restore the XNU build cache
+        id: xnu-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            UniXNU/out/ingres/ios-27.0.1-24A446/ingres_ios27/tree/build
+            UniXNU/out/ingres/ios-27.0.1-24A446/ingres_ios27/tree/.cache/fakeroot
+          key: ingress-xnu-v1-${{ hashFiles('device/board.toml','device/configs/**','device/package/**','device/drivers/**','device/profiles/**','device/scripts/**','device/feeds.toml') }}-${{ steps.unixnu-rev.outputs.rev }}-${{ github.sha }}
+          restore-keys: |
+            ingress-xnu-v1-${{ hashFiles('device/board.toml','device/configs/**','device/package/**','device/drivers/**','device/profiles/**','device/scripts/**','device/feeds.toml') }}-${{ steps.unixnu-rev.outputs.rev }}-
+
       - name: Install the XnuPrelink reviewed symbols
         working-directory: UniXNU
         run: |
@@ -165,6 +172,16 @@ jobs:
           else
             echo "no kernel report"
           fi
+
+      - name: Save the XNU build cache
+        if: always() && steps.xnu-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            UniXNU/out/ingres/ios-27.0.1-24A446/ingres_ios27/tree/build
+            UniXNU/out/ingres/ios-27.0.1-24A446/ingres_ios27/tree/.cache/fakeroot
+          key: ingress-xnu-v1-${{ hashFiles('device/board.toml','device/configs/**','device/package/**','device/drivers/**','device/profiles/**','device/scripts/**','device/feeds.toml') }}-${{ steps.unixnu-rev.outputs.rev }}-${{ github.sha }}
 
       - name: Upload the native symbols
         if: always()
