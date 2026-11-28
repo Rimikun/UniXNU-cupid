@@ -4,188 +4,523 @@ schema_version = 1
 name = "ingres"
 soc = "SM8450"
 os_profile = "ios-27.0.1-24A446"
-summary = "POCO F4 GT (ingres, SM8450) Stage 0 port. No XNU or iOS boot has been verified."
+summary = "POCO F4 GT (ingres, SM8450) Stage 0 port of iOS 27.0.1 (24A446, arm64e) on the iPhone17,2 / D94AP profile. The board resolves through the UniXNU CLI and the device tree compiles; no ingress kernel, UEFI image or iOS boot is verified."
 
 [[area]]
 id = "configuration"
-status = "planned"
+status = "host-verified"
 components = []
-paths = ["board.toml", "configs/ingres_ios27_defconfig", "dts/ingres.dts"]
-inputs = ["Live FDT identity and SM8450 device-tree sources for ingres."]
-configuration = ["board.toml targets ingres and selects the ingress DTS and a storage-disabled Stage 0 defconfig."]
-procedure = ["Resolve the device against the pinned SM8450 source, then run the porting-record check."]
-findings = ["The ingress DTS compiles with DTC 1.6.1 and the pinned UniXNU-sm8450-common feed."]
-completion = ["The ingress configuration resolves and its generated ADT matches the live ingress FDT for the selected RAM bank and identity."]
-limits = ["The board has not yet been resolved or built through the UniXNU CLI."]
-next_action = ["Run status and tree generation on a macOS/Linux host with UniXNU and feeds initialized."]
+paths = [
+    "board.toml",
+    "feeds.toml",
+    "configs/**",
+    "dts/**",
+    "profiles/**",
+    "scripts/install-os-profile.sh",
+    "notes/**",
+    ".github/**",
+]
+inputs = [
+    "Live ingress FDT identity, the SM8450 SoC source pin and the iPhone17,2 iOS 27.0.1 (24A446) profile.",
+    "UniXNU does not ship an iPhone OS profile; this repository carries profiles/os/ios-27.0.1-24A446 and installs it into the checkout.",
+]
+configuration = [
+    "board.toml format 2: board.name = ingres, board.soc = SM8450, board.soc_source = sm8450, board.os_profile = ios-27.0.1-24A446, board.kit = ingres.",
+    "The device package links as kits/ingres; no component archive hardcodes a kit folder name at Stage 0.",
+    "configs/ingres_ios27_defconfig is the Stage 0 configuration: storage, display and GPU are disabled.",
+    "kernel.patch_series lists arch/, soc/, os/ and both device: series; the device patches are this repository's arm64e/XNU fixes and must stay selected.",
+    "NOT the shipped ipados-27.0.1-24A446 profile: different IPSW, original kexts and ADT identity.",
+]
+procedure = [
+    "Read https://unixnu.com/porting/device-repository and https://unixnu.com/porting/records.",
+    "Run scripts/install-os-profile.sh ../UniXNU to install the iPhone 27 profile into the UniXNU checkout.",
+    "Run ./unixnu defconfig ingres_ios27_defconfig -D ../ios, ./unixnu fetch -D ../ios and ./unixnu status --json -D ../ios.",
+    "Run ./unixnu tree -D ../ios and compile dts/ingres.dts with dtc against the pinned soc feed.",
+    "Run python3 scripts/porting-record.py check --device ../ios from the UniXNU checkout.",
+]
+findings = [
+    "The branch was rebased onto cupid upstream a4d7c12 and pins UniXNU at 82b847c4ac3f68a57024b3082ffa3a03442defd9 with recursive submodules; the stale ArmCpu/AppleKeyStoreState gitlink repair is no longer needed.",
+    "The ingress cutover had dropped the device: patch series from board.toml. Without patches/xnu/series the kernel never receives timers-avoid-trapped-physical-timer.patch, so the first boot would trap on the Gunyah-masked CNTP_CTL_EL0 write. Restored.",
+    "unixnu defconfig/fetch/status resolve ingress on a Windows host with Python 3.14: 4 components (ArmCpu, ArmDTPlatform, DarwinBoot, XnuPrelink), the sm8450 feed at 156e46092b0afa00f5d3d8e4ebdb0b6a5a09a796 and 82 ordered patches including the 12 device patches.",
+    "dts/ingres.dts compiles with DTC 1.6.1 against the pinned soc feed to a 2943-byte DTB; it exposes one memory node, the reserved tail and the splash region plus the 4 E / 3 P / 1 X2 clusters.",
+    "All 82 selected XNU patches, including the 12 device patches, apply cleanly with git apply to the pinned xnu ac9718fb; this pairs the restored device series with the source revision before any macOS build.",
+    "The macOS workflow now compiles dts/ingres.dts explicitly with dtc: `unixnu tree` only assembles the tree, the DTS compile normally happens inside the payload step, and ingress must fail fast on a broken DTS.",
+    "The macOS workflow is kernel-only for ingress: it uses the pinned UniXNU revision and does not stage package, firmware, payload or boot-image steps, which need an ingress UEFI overlay and a measured EFI window.",
+    "Arrays replace inherited arrays: board.toml repeats every selected component, configuration fragment and patch series entry.",
+]
+completion = [
+    "The ingress configuration resolves and the compiled device tree matches the live ingress FDT for the selected RAM bank, the reserved tail, the splash region and the CPU clusters.",
+]
+limits = [
+    "No macOS/Xcode host is attached: the XNU build has not run for ingress.",
+    "`unixnu tree` cannot assemble its symlinked tree on the Windows host (WinError 1314); the DTS compile was reproduced with the equivalent dtc command.",
+    "No ingress kernel or UEFI image exists yet.",
+]
+next_action = [
+    "Push the branch and run .github/workflows/macos.yml for the first ingress Stage 0 kernel build, then compare the generated ADT with the live ingress FDT.",
+]
 
 [[area.evidence]]
 kind = "source"
-reference = "https://github.com/ruik3z/kernel-ingres"
-result = "Contains the ingres SM8450 board DTS, including the FTS touchscreen on QUPv3 SE4 SPI with IRQ GPIO 21."
+reference = "dts/ingres.dts"
+result = "Compiled ingress device tree: live root identity, one 5 GiB memory bank, the reserved tail and splash region, and the CPU cluster labels."
+
+[[area.evidence]]
+kind = "host"
+reference = "notes/host-resolve-2026-11-28.md"
+command = "python3 unixnu defconfig ingres_ios27_defconfig -D ../ios && python3 unixnu fetch -D ../ios && python3 unixnu status --json -D ../ios && dtc -I dts -O dtb -i <soc>/dts -o build/ingres/ingres.dtb ../ios/dts/ingres.dts"
+revision = "8789241e196f57085b93507f1ff0709b562df1fa"
+result = "Configuration resolves to arm64e/SM8450/ios-27.0.1-24A446 with 4 components and 82 patches; the ingress DTS compiles."
 
 [[area]]
 id = "firmware"
 status = "planned"
 components = ["DarwinBoot"]
-paths = ["board.toml"]
-inputs = ["Project Silicium ingresPkg UEFI source and the phone's unlocked bootloader."]
-configuration = ["board.toml points at Platforms/Xiaomi/ingresPkg/ingres.dsc."]
-procedure = ["Build the ingress UEFI package and record its EFI memory map before sizing the DarwinBoot window."]
-findings = ["A public UEFI package exists for ingres, but no UniXNU-integrated firmware build has been tested here."]
-completion = ["The integrated UEFI image reaches DarwinBoot and reports a reproducible EFI memory map on this device."]
-limits = ["The UEFI image has not been built or booted on the phone."]
-next_action = ["Integrate the ingress UEFI package into the macOS firmware build."]
+paths = [
+    "board.toml",
+    "firmware/**",
+    ".github/workflows/macos.yml",
+]
+inputs = [
+    "Project Silicium ingresPkg UEFI source and the phone's unlocked bootloader.",
+    "The upstream cupid work carries its firmware overlay under firmware/ (cupidPkg and Resources/Configs/cupid.toml) and CI copies it into the uefi-sheng checkout.",
+]
+configuration = [
+    "board.toml [firmware] names Platforms/Xiaomi/ingresPkg/ingres.dsc with DEVICE_MODEL = ingres and BUILDID_STRING = ingres-ios27.",
+    "The macOS workflow does not check out or build firmware for ingress: no ingress overlay exists under firmware/ yet.",
+]
+procedure = [
+    "Build the ingress UEFI package on macOS, capture its EFI memory map, then size the DarwinBoot window.",
+]
+findings = [
+    "A public uefi-panther ingresPkg exists (1080x2400 framebuffer, device memory map), but its published status is UEFI status, not evidence of an iOS boot, and it has not been built here.",
+    "The inherited cupid overlay cannot be reused as-is: it carries cupid's platform package, memory-map library and FD window.",
+]
+completion = [
+    "The integrated ingress UEFI image reaches DarwinBoot and reports a reproducible EFI memory map on the device.",
+]
+limits = [
+    "No ingress UEFI overlay, FD build or device boot has been produced.",
+]
+next_action = [
+    "Import the ingress platform overlay into firmware/ and wire it into the firmware steps once the Stage 0 kernel builds.",
+]
 
 [[area.evidence]]
 kind = "source"
 reference = "https://github.com/jiracipika/uefi-panther/tree/main/Platforms/Xiaomi/ingresPkg"
-result = "Provides a device-specific ingresPkg based on WaipioPkg/SM8450. Its published status is not evidence of an iOS boot."
+result = "Public ingresPkg platform package with the ingress framebuffer and memory map; not integrated or booted here."
 
 [[area]]
 id = "cpu"
 status = "planned"
 components = ["ArmDTPlatform", "ArmCpu"]
-paths = ["dts/ingres.dts"]
-inputs = ["SM8450 CPU topology and GIC description from the pinned SoC DTSI."]
-configuration = ["The initial DTS labels cpu0-3 E cores and cpu4-7 P cores."]
-procedure = ["Build and boot the XNU kernel, then verify CPU entry, timer interrupts and IPIs on device."]
-findings = ["The phone reports SM8450/taro and an ingress live device-tree identity."]
-completion = ["All eight CPU cores enter XNU and timer/IPI handling is verified on hardware."]
-limits = ["No XNU kernel has run on ingress."]
-next_action = ["Record the first kernel entry log from a temporary fastboot boot."]
+paths = [
+    "dts/ingres.dts",
+    "configs/ingres_ios27_defconfig",
+]
+inputs = [
+    "SM8450 CPU topology, GIC and generic-timer description from the pinned SoC DTSI.",
+]
+configuration = [
+    "dts/ingres.dts labels cpu0-3 as E cores (Cortex-A510) and cpu4-7 as P cores (3x Cortex-A710, 1x Cortex-X2); timebase-frequency comes from sm8450.dtsi.",
+    "CONFIG_XNU_ARMVIRT_PLATFORM is not set, so the native device-tree platform expert is selected.",
+]
+procedure = [
+    "Build and boot the XNU kernel, then verify CPU entry, timer interrupts and IPIs on device.",
+]
+findings = [
+    "The live phone reports SM8450/taro with CPU parts 0xd46 (A510), 0xd47 (A710) and 0xd48 (X2).",
+    "FEAT_PAuth address and generic keys are present in /proc/cpuinfo (paca pacg), but that is an EL0 capability report, not the arm64e EL1 gate.",
+    "The bootloader is unlocked; no ingress kernel has written or read the PAC key registers.",
+]
+completion = [
+    "All eight CPU cores enter XNU and timer/IPI handling is verified on hardware.",
+]
+limits = [
+    "No XNU kernel has run on ingress; PAuth key writes at EL1 and PAC trapping are unmeasured.",
+]
+next_action = [
+    "Record the first kernel-entry log from a temporary fastboot boot and check the arm64e gate.",
+]
+
+[[area.evidence]]
+kind = "source"
+reference = "notes/cupid-porting-reference.toml"
+result = "The referenced SM8450 port records the same taro CPU topology and the arm64e gate that ingress must repeat."
 
 [[area]]
 id = "memory"
 status = "planned"
 components = []
-paths = ["dts/ingres.dts", "board.toml"]
-inputs = ["Live FDT memory banks, root-read /proc/iomem and the ingress UEFI memory map."]
-configuration = ["The DTS selects the measured 5 GiB high bank at 0x840000000; board.toml dram_size matches 0x140000000. owned_memory_size is unset pending an EFI ConventionalMemory measurement."]
-procedure = ["Compare live FDT, /proc/iomem, the UEFI EFI memory map and DarwinBoot's allocated window."]
-findings = ["The live FDT exposes five RAM banks. The selected high bank ends at 0x980000000; /proc/iomem shows its reserved tail beginning at 0x96ef63000.", "The largest physical System RAM prefix is not proof of an EFI ConventionalMemory range."]
-completion = ["The ADT range, EFI free range and DarwinBoot owned window are measured and non-overlapping with reservations."]
-limits = ["EFI ConventionalMemory has not been observed; do not infer owned_memory_size from Android System RAM."]
-next_action = ["Boot the integrated UEFI and capture its memory map before setting owned_memory_size."]
+paths = [
+    "dts/ingres.dts",
+    "board.toml",
+    "notes/**",
+]
+inputs = [
+    "Live ingress FDT memory ranges, root-read /proc/iomem and the ingress UEFI memory map.",
+]
+configuration = [
+    "dts/ingres.dts exposes the measured 5 GiB high bank at 0x840000000 + 0x140000000 and reserves the tail at 0x96ef63000 + 0x1109d000 plus the splash region at 0xb8000000 + 0x02b00000.",
+    "board.toml payload.adt has no owned_memory_size: the DarwinBoot default is only a probe until EFI ConventionalMemory is measured.",
+    "board.toml payload.dram_size = 0x140000000 is the selected physical bank, not a measured EFI window.",
+]
+procedure = [
+    "Compare the live FDT, /proc/iomem, the UEFI EFI memory map and DarwinBoot's allocated window.",
+]
+findings = [
+    "The live FDT exposes five RAM ranges; the selected high bank ends at 0x980000000 and /proc/iomem shows the reserved tail beginning at 0x96ef63000.",
+    "The largest contiguous System RAM prefix is not proof of an EFI ConventionalMemory range.",
+]
+completion = [
+    "The ADT range, EFI free range and DarwinBoot owned window are measured and do not overlap reservations.",
+]
+limits = [
+    "EFI ConventionalMemory has not been observed; do not infer owned_memory_size from Android System RAM.",
+]
+next_action = [
+    "Boot the integrated UEFI and capture its memory map before setting owned_memory_size.",
+]
 
 [[area.evidence]]
 kind = "source"
 reference = "dts/ingres.dts"
-result = "Compiled DTS matches the selected live FDT bank and its measured reserved tail."
+result = "Compiled DTS matches the selected live FDT bank, its reserved tail and the splash region."
 
 [[area]]
 id = "storage"
 status = "planned"
 components = []
-paths = ["board.toml", "configs/ingres_ios27_defconfig"]
-inputs = ["Ingress UFS controller and firmware state; iOS userdata layout and root volume metadata."]
-configuration = ["Stage 0 disables UFS and source storage; the inherited Cupid userdata geometry was removed."]
-procedure = ["Port or select an SM8450 UFS driver, then validate the iOS root image layout before enabling storage."]
-findings = ["No iOS userdata image or ingress UFS driver is configured."]
-completion = ["The UFS driver publishes the correct media and the original iOS APFS root mounts without writing Android data."]
-limits = ["No storage path is implemented for ingress."]
-next_action = ["Complete a kernel-entry probe before enabling any storage driver."]
+paths = [
+    "configs/ingres_ios27_defconfig",
+    "drivers/**",
+    "package/Sm8450Ufs/**",
+    "patches/xnu/**",
+]
+inputs = [
+    "Ingress UFS controller and firmware state; iOS userdata layout and root volume metadata.",
+]
+configuration = [
+    "configs/ingres_ios27_defconfig leaves CONFIG_XNU_NATIVE_UFS and CONFIG_XNU_SOURCE_STORAGE unset.",
+    "No ShengUfs component is included: it matches qcom,sm8550-ufshc and hardcodes SM8550 GCC offsets, which is the wrong SoC.",
+]
+procedure = [
+    "Complete a kernel-entry probe, port an SM8450 UFS block driver, then validate the iOS root image layout before enabling storage.",
+]
+findings = [
+    "package/Sm8450Ufs is a register header, an HCI header and a host table test; it contains no IOKit driver.",
+    "Ingress UFS windows are the SM8450 values: UFS HC 0x1d84000, QMP PHY 0x1d87000.",
+    "No ingress userdata geometry has been measured; the cupid LBA range is not copied into board.toml.",
+]
+completion = [
+    "The UFS driver publishes the correct media and the original iOS APFS root mounts without writing Android data.",
+]
+limits = [
+    "No storage path is implemented for ingress and no iOS userdata image is configured.",
+]
+next_action = [
+    "Keep storage disabled until the Stage 0 kernel enters and the arm64e gates are measured.",
+]
+
+[[area.evidence]]
+kind = "source"
+reference = "package/Sm8450Ufs/Sm8450UfsHci.h"
+result = "SM8450 UFS host-controller register definitions and the host-side register test; headers only, no driver."
 
 [[area]]
 id = "display"
 status = "planned"
 components = []
-paths = ["dts/ingres.dts"]
-inputs = ["Live ingress splash region and the ingress panel's 1080x2400 geometry."]
-configuration = ["The DTS reserves the live 0xb8000000 + 0x02b00000 splash region; no native display driver is enabled."]
-procedure = ["Verify the framebuffer handoff and panel identity before enabling an XNU display driver."]
-findings = ["The selected ingress UEFI source reports a 1080x2400 framebuffer; no iOS panel driver is configured."]
-completion = ["The display remains stable through XNU handoff and the correct panel mode is identified."]
-limits = ["Only the bootloader/UEFI splash is described; iOS display is unverified."]
-next_action = ["Capture the first UEFI framebuffer and XNU handoff logs."]
+paths = [
+    "dts/ingres.dts",
+    "configs/ingres_ios27_defconfig",
+]
+inputs = [
+    "Live ingress splash region and the ingress panel's 1080x2400 geometry.",
+]
+configuration = [
+    "dts/ingres.dts reserves the live splash region at 0xb8000000 + 0x02b00000 as no-map.",
+    "CONFIG_XNU_NATIVE_LEGACY_DISPLAY is not set: no native display driver is selected.",
+]
+procedure = [
+    "Verify the framebuffer handoff and panel identity before enabling an XNU display driver.",
+]
+findings = [
+    "The live ingress FDT reports the splash region; a public ingressPkg reports a 1080x2400 framebuffer.",
+    "The inherited panel description is cupid's DSI panel and does not describe the ingress panel.",
+]
+completion = [
+    "The display remains stable through XNU handoff and the correct panel mode is identified.",
+]
+limits = [
+    "Only the bootloader/UEFI splash is described; iOS display is unverified.",
+]
+next_action = [
+    "Capture the first UEFI framebuffer and XNU handoff logs, then identify the ingress panel.",
+]
+
+[[area.evidence]]
+kind = "source"
+reference = "dts/ingres.dts"
+result = "Splash reserved-memory node identical to the live ingress FDT region."
 
 [[area]]
 id = "input"
 status = "planned"
 components = []
-paths = ["dts/ingres.dts"]
-inputs = ["Ingress ST FTS touchscreen on QUPv3 SE4 SPI, IRQ GPIO 21."]
-configuration = ["No native XNU touchscreen driver is selected."]
-procedure = ["Port the FTS protocol and verify touch coordinates after display bring-up."]
-findings = ["The Android device tree identifies ST FTS and IRQ GPIO 21."]
-completion = ["Touch events map correctly to the 1080x2400 display under XNU."]
-limits = ["Touch is unimplemented in the XNU configuration."]
-next_action = ["Keep input disabled until the kernel and display stages are stable."]
+paths = [
+    "dts/ingres.dts",
+    "configs/ingres_ios27_defconfig",
+]
+inputs = [
+    "Ingress ST FTS touchscreen on QUPv3 SE4 SPI, IRQ GPIO 21 and reset GPIO 20.",
+]
+configuration = [
+    "No native XNU touchscreen driver is selected and the defconfig has no input option enabled.",
+]
+procedure = [
+    "Port the FTS protocol and verify touch coordinates after display bring-up.",
+]
+findings = [
+    "The ingress vendor kernel source identifies ST FTS on QUPv3 SE4 SPI with IRQ GPIO 21 and reset GPIO 20.",
+]
+completion = [
+    "Touch events map correctly to the 1080x2400 display under XNU.",
+]
+limits = [
+    "Touch is unimplemented in the XNU configuration.",
+]
+next_action = [
+    "Keep input disabled until the kernel and display stages are stable.",
+]
+
+[[area.evidence]]
+kind = "source"
+reference = "https://github.com/ruik3z/kernel-ingres"
+result = "Ingress vendor kernel source with the ST FTS touchscreen node on QUPv3 SE4 SPI."
 
 [[area]]
 id = "gpu"
 status = "planned"
 components = []
-paths = ["dts/ingres.dts", "configs/ingres_ios27_defconfig"]
-inputs = ["SM8450 Adreno 730 hardware description and compatible UEFI/Metal backend."]
-configuration = ["Native GPU support remains disabled."]
-procedure = ["Identify an Adreno 730 driver before enabling any GPU component."]
-findings = ["The Cupid porting guide explicitly warns against using the Adreno 740 driver on this Adreno 730 SoC."]
-completion = ["A device-specific Adreno 730 path renders a known test surface without faults."]
-limits = ["No compatible native GPU driver has been selected."]
-next_action = ["Keep GPU support disabled during Stage 0."]
+paths = [
+    "dts/ingres.dts",
+    "configs/ingres_ios27_defconfig",
+]
+inputs = [
+    "SM8450 Adreno 730 hardware description and compatible UEFI/Metal backend.",
+]
+configuration = [
+    "CONFIG_XNU_NATIVE_ADRENO is not set; the available native component is the Adreno 740 driver, not the 730 this SoC has.",
+]
+procedure = [
+    "Identify an Adreno 730 driver before enabling any GPU component.",
+]
+findings = [
+    "Ingress has Adreno 730 at 0x3d00000, GMU 730.1 at 0x3d6a000 and the SMMU at 0x3da0000.",
+    "The porting guide explicitly warns against using the Adreno 740 driver on this SoC.",
+]
+completion = [
+    "A device-specific Adreno 730 path renders a known test surface without faults.",
+]
+limits = [
+    "No compatible native GPU driver has been selected.",
+]
+next_action = [
+    "Keep GPU support disabled during Stage 0.",
+]
+
+[[area.evidence]]
+kind = "source"
+reference = "configs/ingres_ios27_defconfig"
+result = "Stage 0 configuration leaves CONFIG_XNU_NATIVE_ADRENO unset."
 
 [[area]]
 id = "network"
 status = "planned"
 components = []
-paths = []
-inputs = ["Ingress WLAN and Bluetooth hardware IDs and firmware sources."]
-configuration = []
-procedure = ["Identify each radio and its firmware before selecting drivers."]
-findings = []
-completion = ["Wi-Fi and Bluetooth work without loading unverified firmware."]
-limits = ["No radio path is configured."]
-next_action = ["Defer network support until kernel entry and storage are stable."]
+paths = [
+    "configs/ingres_ios27_defconfig",
+    "board.toml",
+]
+inputs = [
+    "Ingress WLAN and Bluetooth hardware IDs and their firmware sources.",
+]
+configuration = [
+    "No WLAN or Bluetooth driver is configured; the Stage 0 defconfig and board.toml select no radio component.",
+]
+procedure = [
+    "Identify each radio and its firmware before selecting drivers.",
+]
+findings = [
+    "The ingress radio hardware and firmware have not been inventoried from the device tree yet.",
+]
+completion = [
+    "Wi-Fi and Bluetooth work without loading unverified firmware.",
+]
+limits = [
+    "No radio path is configured.",
+]
+next_action = [
+    "Defer network support until kernel entry and storage are stable.",
+]
+
+[[area.evidence]]
+kind = "source"
+reference = "board.toml"
+result = "Stage 0 component list carries no WLAN or Bluetooth component."
 
 [[area]]
 id = "audio"
 status = "planned"
 components = []
-paths = []
-inputs = ["Ingress audio codec, amplifier and DSP routing from the device tree."]
-configuration = []
-procedure = ["Identify codec and amplifier resources before selecting audio drivers."]
-findings = []
-completion = ["Audio playback and capture are validated on the target device."]
-limits = ["No audio driver is configured."]
-next_action = ["Defer audio until kernel entry is stable."]
+paths = [
+    "configs/ingres_ios27_defconfig",
+    "board.toml",
+]
+inputs = [
+    "Ingress audio codec, amplifier and DSP routing from the device tree.",
+]
+configuration = [
+    "No audio driver is configured; the Stage 0 defconfig selects no audio component.",
+]
+procedure = [
+    "Identify codec and amplifier resources before selecting audio drivers.",
+]
+findings = [
+    "The ingress codec and amplifier resources have not been inventoried yet.",
+]
+completion = [
+    "Audio playback and capture are validated on the target device.",
+]
+limits = [
+    "No audio driver is configured.",
+]
+next_action = [
+    "Defer audio until kernel entry is stable.",
+]
+
+[[area.evidence]]
+kind = "source"
+reference = "board.toml"
+result = "Stage 0 component list carries no audio component."
 
 [[area]]
 id = "power"
 status = "planned"
 components = []
-paths = []
-inputs = ["Ingress PMIC, charger and battery hardware from the live device tree."]
-configuration = []
-procedure = ["Inventory power devices and their register ranges before enabling drivers."]
-findings = []
-completion = ["Battery, charging and thermal reporting are validated on device."]
-limits = ["No power-management driver is configured."]
-next_action = ["Defer power support until the core boot path works."]
+paths = [
+    "configs/ingres_ios27_defconfig",
+    "board.toml",
+]
+inputs = [
+    "Ingress PMIC, charger and battery hardware from the live device tree.",
+]
+configuration = [
+    "No power-management driver is configured; board.toml only sets the ADT hypervisor defaults (vmm-present, sleep-disabled).",
+]
+procedure = [
+    "Inventory power devices and their register ranges before enabling drivers.",
+]
+findings = [
+    "The ingress PMIC and charger rails have not been inventoried yet; cupid's PM8550/PMK8550 description is not assumed for ingress.",
+]
+completion = [
+    "Battery, charging and thermal reporting are validated on device.",
+]
+limits = [
+    "No power-management driver is configured.",
+]
+next_action = [
+    "Defer power support until the core boot path works.",
+]
+
+[[area.evidence]]
+kind = "source"
+reference = "board.toml"
+result = "Stage 0 component list carries no power-management component."
 
 [[area]]
 id = "packaging"
 status = "planned"
-components = []
-paths = [".github/workflows/macos.yml", ".github/workflows/package.yml"]
-inputs = ["A macOS build runner, ingress UEFI package and verified iOS profile inputs."]
-configuration = ["The macOS workflow is retargeted to ingress Stage 0. Package and userdata workflows are disabled until ingress UEFI and storage are validated."]
-procedure = ["Build the Stage 0 kernel and UEFI image on a macOS runner; do not package or flash userdata until storage is ready."]
-findings = ["The local Windows host has no WSL; the UniXNU kernel build requires macOS/Xcode or hosted macOS CI."]
-completion = ["A reproducible ingress image is built and its boot image is verified before any device boot."]
-limits = ["No ingress kernel or UEFI image has been built."]
-next_action = ["Retarget the macOS workflow to the ingress defconfig and UEFI package."]
+components = ["XnuPrelink"]
+paths = [
+    ".github/workflows/macos.yml",
+    "patches/unixnu/**",
+    "patches/xnuprelink/**",
+    "configs/**",
+]
+inputs = [
+    "A macOS build runner, the pinned UniXNU revision, the ingress profile and the reviewed XnuPrelink fixture.",
+]
+configuration = [
+    "The macOS workflow checks out UniXNU at 82b847c4ac3f68a57024b3082ffa3a03442defd9 with recursive submodules, applies patches/unixnu/*.patch, resolves ingress, compiles the DTS and builds the Stage 0 kernel.",
+    "The workflow is kernel-only: it has no package, firmware, payload, boot-image or Data-seed steps for ingress, and the package/userdata workflows were removed.",
+    "patches/xnuprelink/fileset-cupid-24A446-symbols.json is keyed by the 24A446 kernelcache, so the fixture is device-neutral and installed under kits/XnuPrelink/fixtures.",
+]
+procedure = [
+    "Push the branch or dispatch the workflow on a macOS runner; do not package or flash userdata until storage is ready.",
+]
+findings = [
+    "The workflow previously repaired two stale UniXNU submodule gitlinks and floated UniXNU main; the pinned revision and recursive submodules replace that workaround.",
+    "The macOS workflow has not run for ingress yet.",
+]
+completion = [
+    "A reproducible ingress Stage 0 kernel is built by CI and its prelink report is reviewed before any device boot.",
+]
+limits = [
+    "No ingress kernel or UEFI image has been built.",
+]
+next_action = [
+    "Run the workflow for the first ingress kernel and record its prelink stub/missing counts.",
+]
+
+[[area.evidence]]
+kind = "source"
+reference = ".github/workflows/macos.yml"
+result = "Kernel-only ingress workflow pinned to the sheng reference UniXNU revision."
+
+[[area.evidence]]
+kind = "host"
+reference = "notes/host-resolve-2026-11-28.md"
+command = "git clone --shared --no-checkout <feeds>/xnu-3199e8bc xnu-patchcheck && git -C xnu-patchcheck checkout --detach ac9718fb1af618d5ce8678d0dc6e8a58f252216f && git -C xnu-patchcheck apply <each of the 82 selected patches>"
+revision = "8789241e196f57085b93507f1ff0709b562df1fa"
+result = "All 82 selected patches, including the 12 device patches, apply cleanly to the pinned xnu source."
 
 [[area]]
 id = "diagnostics"
 status = "planned"
 components = []
-paths = ["notes/INGRES-PORT-STATUS.md"]
-inputs = ["ADB, fastboot and a captured UEFI/XNU console log."]
-configuration = []
-procedure = ["Record the exact command, repository revision and unmodified boot result for every device test."]
-findings = ["The bootloader is unlocked. No boot image has been sent to the phone."]
-completion = ["Each milestone has a reproducible host build and matching device log."]
-limits = ["The first ingress UEFI/XNU boot has not been attempted."]
-next_action = ["Keep all device operations read-only until a reviewed boot image is available."]
+paths = [
+    "notes/**",
+    "unixnu.lock",
+    "tools/**",
+]
+inputs = [
+    "ADB, fastboot and a captured UEFI/XNU console log.",
+]
+configuration = [
+    "board.toml payload kernel_args start with -v serial=3 debug=0x14e; no ingress image has carried them to a device.",
+]
+procedure = [
+    "Record the exact command, repository revision and unmodified boot result for every device test.",
+]
+findings = [
+    "The bootloader is unlocked and the live identity is ingres; no boot image has been sent to the phone.",
+    "The cupid reference record documents the fastboot one-boot procedure: the image is loaded into RAM and nothing is flashed.",
+]
+completion = [
+    "Each milestone has a reproducible host build and matching device log.",
+]
+limits = [
+    "No ingress firmware or kernel log exists and the phone is not attached to the build host.",
+]
+next_action = [
+    "Keep device operations read-only until a reviewed boot image is available.",
+]
+
+[[area.evidence]]
+kind = "source"
+reference = "notes/INGRES-PORT-STATUS.md"
+result = "Live ingress identity and memory evidence collected over ADB and fastboot; no boot has been attempted."

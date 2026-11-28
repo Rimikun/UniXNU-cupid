@@ -147,10 +147,21 @@ jobs:
           install -m 0644 "${fixtures[@]}" kits/XnuPrelink/fixtures/
           python3 -c 'import glob,json; [print("reviewed functions:", len(d["functions"]), "kernelcache:", d["inputs"]["kernelcache_sha256"]) for p in glob.glob("kits/XnuPrelink/fixtures/fileset-cupid-*.json") for d in [json.load(open(p))]]'
 
+      - name: Assemble the build tree
+        id: tree
+        working-directory: UniXNU
+        run: ./unixnu tree -D ../device
+
       - name: Compile the ingress device tree
         id: dtb
         working-directory: UniXNU
-        run: ./unixnu tree -D ../device
+        run: |
+          # unixnu tree only assembles the tree; the DTS is compiled by the
+          # payload step. Compile it here so a broken ingress DTS fails fast.
+          SOC=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["profiles"]["soc"])' "$RUNNER_TEMP/status.json")
+          mkdir -p out/ingres/device-tree
+          dtc -I dts -O dtb -o out/ingres/device-tree/ingres.dtb -i "$SOC/dts" ../device/dts/ingres.dts
+          ls -l out/ingres/device-tree/ingres.dtb
 
       - name: Build the kernel
         id: kernel

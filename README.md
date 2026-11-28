@@ -109,11 +109,15 @@ remain disabled until ingress UEFI and storage are validated.
 
 | Area | State |
 | --- | --- |
-| Device tree | DTC host compile passes |
-| Board config, kernel, firmware, storage, display, input, GPU, network, audio, power | `planned` |
+| Board configuration | `host-verified`: `unixnu defconfig`/`fetch`/`status` resolve ingress (4 components, 82 patches) |
+| Device tree | `host-verified`: DTC 1.6.1 compiles `dts/ingres.dts` (2943-byte DTB) |
+| XNU patch series | `host-verified`: all 82 patches apply to the pinned xnu `ac9718fb` with `git apply` |
+| Kernel build, firmware, storage, display, input, GPU, network, audio, power | `planned` |
 
-The build host is Windows without WSL; the XNU build requires a macOS/Xcode
-runner. The phone is available over ADB and has an unlocked bootloader. No
+`notes/host-resolve-2026-11-28.md` records the commands, revisions and outputs
+of the host checks. The build host is Windows without WSL; the XNU build
+requires a macOS/Xcode runner, and the macOS workflow has not run for ingress
+yet. The phone is available over ADB and has an unlocked bootloader. No
 partition has been written.
 
 ## Documentation
