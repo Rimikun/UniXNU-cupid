@@ -73,14 +73,9 @@ jobs:
           git update-index --cacheinfo 160000,58e5461ed3b751e4c91426b72d8686419abe9550,drivers/AppleKeyStoreState
           git ls-tree HEAD drivers/ArmCpu drivers/AppleKeyStoreState
 
-      - name: Apply device-side UniXNU fixes
-        working-directory: UniXNU
-        run: |
-          shopt -s nullglob
-          for patch in ../device/patches/unixnu/*.patch; do
-            echo "applying $(basename "$patch")"
-            git apply "$patch"
-          done
+      # Stage 0 kernel/prelink build does not apply device firmware patches.
+      # Patches under patches/unixnu are firmware/UART diagnostics and remain
+      # excluded until a reviewed ingress boot chain exists.
 
       - uses: actions/setup-python@v5
         with:
