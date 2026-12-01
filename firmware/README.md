@@ -1,13 +1,11 @@
-# cupid firmware overlay
+# Ingress firmware overlay
 
-The firmware is the current Mu-Silicium checkout (`UniXNU/uefi-sheng`). This
-directory carries only the board-specific overlay that the CI copies into the
-checkout before building:
+This directory carries the POCO F4 GT / SM8450 board overlay for the
+Mu-Silicium firmware checkout:
 
-- `Platforms/Xiaomi/cupidPkg/` — the cupid platform package (`cupid.dsc`,
-  `cupid.fdf`, the include lists and the memory/configuration map libraries).
-- `Resources/Configs/cupid.toml` — the FD window and boot-image settings.
+- `Platforms/Xiaomi/ingresPkg/` — the ingres platform package (`ingres.dsc`,
+  `ingres.fdf`, include lists and memory/configuration map libraries).
+- `Resources/Configs/ingres.toml` — the confirmed boot shim and UEFI FD window.
 
-`board.toml [firmware]` names the copied paths; nothing here is built in
-place. See `.github/workflows/macos.yml` for the copy step and
-`Platforms/Xiaomi/cupidPkg/README.md` for the platform details.
+The overlay is copied into the firmware checkout before building. It is a
+bring-up layer, not a built firmware artifact.

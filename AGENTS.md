@@ -36,13 +36,13 @@ repositories; OS profiles live here until upstream ships an iPhone iOS 27 one.
 ## Workflow
 
 1. Install the profile: `scripts/install-os-profile.sh ../UniXNU`.
-2. Resolve: `./unixnu defconfig ingres_ios27_defconfig -D ../ios`,
-   `./unixnu fetch -D ../ios`, `./unixnu status --json -D ../ios`.
-3. Kernel: `./unixnu build kernel -D ../ios` (macOS runner or a Mac
+2. Resolve: `./unixnu defconfig ingres_ios27_defconfig -D ../UniXNU-ingres`,
+   `./unixnu fetch -D ../UniXNU-ingres`, `./unixnu status --json -D ../UniXNU-ingres`.
+3. Kernel: `./unixnu build kernel -D ../UniXNU-ingres` (macOS runner or a Mac
    with Xcode), or rely on `.github/workflows/macos.yml`.
 4. Update the owning `[[area]]` in `porting.toml` (findings or evidence) with
   every code change, then run
-  `python3 scripts/porting-record.py check --device ../ios`.
+  `python3 scripts/porting-record.py check --device ../UniXNU-ingres`.
 5. Record device results separately, with the command, full revision and an
   accessible log. `planned` is honest; do not inflate status. Do not select an
   `owned_memory_size` from Android System RAM alone; DarwinBoot needs a

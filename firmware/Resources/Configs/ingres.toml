@@ -1,0 +1,34 @@
+#
+# Boot Shim Configs
+#
+[boot_shim]
+requires_kernel_header = true
+
+#
+# UEFI FD Configs
+#
+# Stock ingress uefi.img is an ELF64 with its PT_LOAD at 0xA7100000, size
+# 0x300000 (the Mu-Silicium ingressPkg table, uefi-sheng
+# b303410c8e401fc9419ae65a024356ed09a438ef). The Mu FD must live in that
+# window; the ingress memory map reserves 0xA7000000..0xA7400000 for it.
+#
+[uefi_fd]
+base = 0xA7100000
+size = 0x300000
+
+#
+# Android Boot Image Kernel Configs
+#
+[boot_image_kernel]
+kernel_compression = "gzip"
+append_dtb         = true
+
+#
+# Android Boot Image Configs
+#
+# v4 makes ABL use the arm64 Image header's text_offset, which BootShim sets to
+# the FD base; base/kernel_offset/tags are ignored for v4.
+#
+[boot_image]
+header_version = 4
+pagesize = 4096
